@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Time Emotion Detection AI</title>
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    :root {
+      --bg-1: #070b1f;
+      --bg-2: #101b3d;
+      --accent: #7c3aed;
+      --accent-2: #06b6d4;
+      --accent-3: #22c55e;
+      --text: #f8fafc;
+      --muted: #aab4cf;
+      --card: rgba(255, 255, 255, 0.1);
+      --border: rgba(255, 255, 255, 0.2);
+      --shadow: 0 25px 80px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124, 58, 237, 0.45), transparent 34rem),
+        radial-gradient(circle at bottom right, rgba(6, 182, 212, 0.35), transparent 28rem),
+        linear-gradient(135deg, var(--bg-1), var(--bg-2));
+      overflow-x: hidden;
+    }
+
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      width: 26rem;
+      height: 26rem;
+      border-radius: 50%;
+      filter: blur(14px);
+      opacity: 0.28;
+      pointer-events: none;
+      z-index: 0;
+      animation: floatOrb 10s ease-in-out infinite alternate;
+    }
+
+    body::before { background: #7c3aed; top: 8%; left: -8rem; }
+    body::after { background: #06b6d4; right: -9rem; bottom: 6%; animation-delay: -4s; }
+
+    @keyframes floatOrb {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(3rem, -2rem, 0) scale(1.14); }
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 38px 0 52px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 30px;
+      align-items: center;
+      min-height: calc(100vh - 90px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #dbeafe;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 12px 40px rgba(6, 182, 212, 0.12);
+      animation: slideUp 0.8s both;
+    }
+
+    .pulse {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-3);
+      box-shadow: 0 0 0 rgba(34, 197, 94, 0.8);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
+      70% { box-shadow: 0 0 0 13px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    h1 {
+      margin-top: 24px;
+      font-size: clamp(2.6rem, 6vw, 5.7rem);
+      line-height: 0.92;
+      letter-spacing: -0.07em;
+      animation: slideUp 0.8s 0.12s both;
+    }
+
+    .gradient-text {
+      background: linear-gradient(90deg, #fff, #93c5fd, #67e8f9, #c4b5fd);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      background-size: 240% 100%;
+      animation: shimmer 4s linear infinite;
+    }
+
+    @keyframes shimmer { to { background-position: 240% center; } }
+
+    .lead {
+      max-width: 690px;
+      margin: 22px 0;
+      color: var(--muted);
+      font-size: 1.1rem;
+      line-height: 1.8;
+      animation: slideUp 0.8s 0.24s both;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 28px 0 34px;
+      animation: slideUp 0.8s 0.36s both;
+    }
+
+    button, .ghost-btn {
+      border: 0;
+      cursor: pointer;
+      color: var(--text);
+      border-radius: 18px;
+      padding: 15px 20px;
+      font-weight: 800;
+      font-size: 0.98rem;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    button:hover, .ghost-btn:hover { transform: translateY(-3px); }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 18px 38px rgba(6, 182, 212, 0.25);
+    }
+
+    .danger-btn { background: linear-gradient(135deg, #ef4444, #f97316); }
+
+    .ghost-btn {
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      animation: slideUp 0.8s 0.48s both;
+    }
+
+    .stat, .camera-card, .feature-card, .emotion-panel {
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(24px);
+    }
+
+    .stat { padding: 18px; }
+    .stat strong { display: block; font-size: 1.6rem; }
+    .stat span { color: var(--muted); font-size: 0.9rem; }
+
+    .camera-card {
+      position: relative;
+      padding: 18px;
+      overflow: hidden;
+      animation: scaleIn 0.9s 0.22s both;
+    }
+
+    .camera-shell {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      border-radius: 24px;
+      overflow: hidden;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .scan-line {
+      position: absolute;
+      inset-inline: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #67e8f9, transparent);
+      box-shadow: 0 0 24px #67e8f9;
+      animation: scan 2.4s linear infinite;
+      z-index: 3;
+    }
+
+    @keyframes scan {
+      from { top: 0%; opacity: 0.1; }
+      20%, 80% { opacity: 1; }
+      to { top: 100%; opacity: 0.1; }
+    }
+
+    .camera-placeholder {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+      background:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px),
+        radial-gradient(circle, rgba(124,58,237,0.18), transparent 58%);
+      background-size: 28px 28px, 28px 28px, cover;
+    }
+
+    .face-icon { font-size: 5rem; display: block; margin-bottom: 12px; animation: bounceFace 2.2s infinite; }
+    @keyframes bounceFace { 50% { transform: translateY(-10px) rotate(4deg); } }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 16px;
+      color: var(--muted);
+    }
+
+    .emotion-panel { margin-top: 16px; padding: 18px; }
+    .emotion-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .emotion-title h2 { font-size: 1rem; }
+    #topEmotion { font-size: 2.5rem; filter: drop-shadow(0 0 18px rgba(255,255,255,0.28)); }
+
+    .meter { margin: 12px 0; }
+    .meter-head { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 7px; color: #dbeafe; }
+    .bar { height: 10px; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,0.1); }
+    .fill { width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.5s ease; }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 26px;
+    }
+
+    .feature-card {
+      padding: 20px;
+      transition: transform 0.25s ease, background 0.25s ease;
+      animation: slideUp 0.8s both;
+    }
+
+    .feature-card:hover { transform: translateY(-8px); background: rgba(255,255,255,0.14); }
+    .feature-card:nth-child(2) { animation-delay: 0.08s; }
+    .feature-card:nth-child(3) { animation-delay: 0.16s; }
+    .feature-card:nth-child(4) { animation-delay: 0.24s; }
+    .feature-card .emoji { font-size: 2rem; margin-bottom: 12px; display: block; }
+    .feature-card h3 { margin-bottom: 8px; }
+    .feature-card p { color: var(--muted); line-height: 1.55; font-size: 0.94rem; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(120px);
+      padding: 14px 18px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.88);
+      color: var(--text);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      transition: transform 0.35s ease;
+      z-index: 5;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @media (max-width: 920px) {
+      .hero { grid-template-columns: 1fr; padding-top: 26px; }
+      .features { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .page { width: min(100% - 22px, 1180px); padding-top: 22px; }
+      .stats, .features { grid-template-columns: 1fr; }
+      .actions { flex-direction: column; }
+      button, .ghost-btn { width: 100%; text-align: center; }
+      .status-row { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <div class="badge"><span class="pulse"></span> AI Computer Vision Project</div>
+        <h1>Real-Time <span class="gradient-text">Emotion Detection</span></h1>
+        <p class="lead">
+          A polished browser-based demo that uses your webcam, detects a face-like region,
+          and uses face-api.js expression recognition models to classify Happy, Sad, Angry, Fear,
+          Disgust, Surprise, and Neutral from your live camera feed.
+        </p>
+
+        <div class="actions">
+          <button class="primary-btn" id="startBtn">▶ Start Webcam Demo</button>
+          <button class="danger-btn" id="stopBtn">■ Stop Camera</button>
+          <a class="ghost-btn" href="#features">Explore Features</a>
+        </div>
+
+        <div class="stats" aria-label="Project statistics">
+          <div class="stat"><strong>7</strong><span>Emotion Classes</span></div>
+          <div class="stat"><strong>Live</strong><span>Camera Analysis</span></div>
+          <div class="stat"><strong>AI</strong><span>Inspired Interface</span></div>
+        </div>
+      </div>
+
+      <div class="camera-card">
+        <div class="camera-shell">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="scan-line"></div>
+          <div class="camera-placeholder" id="placeholder">
+            <div>
+              <span class="face-icon">🤖</span>
+              <h2>Camera Ready</h2>
+              <p>Click start and allow webcam access to begin the animated emotion analysis.</p>
+            </div>
+          </div>
+        </div>
+        <div class="status-row">
+          <span id="statusText">Status: waiting for camera permission</span>
+          <span>AI Model: <b id="modelState">Loading</b></span>
+        </div>
+        <div class="emotion-panel">
+          <div class="emotion-title">
+            <h2>Live Emotion Confidence</h2>
+            <span id="topEmotion">😐</span>
+          </div>
+          <div id="meters"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <article class="feature-card"><span class="emoji">🎯</span><h3>Real-time Face Detection</h3><p>Animated face box and scanning effects make the webcam feed feel like a modern AI dashboard.</p></article>
+      <article class="feature-card"><span class="emoji">📊</span><h3>Confidence Scores</h3><p>Every emotion gets a smooth progress meter so your audience can understand predictions instantly.</p></article>
+      <article class="feature-card"><span class="emoji">🧠</span><h3>Deep Learning Style</h3><p>The interface is designed around TensorFlow/Keras, OpenCV, and NumPy project presentation themes.</p></article>
+      <article class="feature-card"><span class="emoji">✨</span><h3>Beautiful Animation</h3><p>Gradient text, glass cards, glowing orbs, scan lines, and hover effects create a professional look.</p></article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const emotions = [
+      { key: "happy", name: "Happy", emoji: "😀", color: "#facc15" },
+      { key: "sad", name: "Sad", emoji: "😢", color: "#60a5fa" },
+      { key: "angry", name: "Angry", emoji: "😠", color: "#ef4444" },
+      { key: "fearful", name: "Fear", emoji: "😨", color: "#a78bfa" },
+      { key: "disgusted", name: "Disgust", emoji: "🤢", color: "#22c55e" },
+      { key: "surprised", name: "Surprise", emoji: "😲", color: "#fb923c" },
+      { key: "neutral", name: "Neutral", emoji: "😐", color: "#94a3b8" }
+    ];
+
+    const modelUrl = "https://justadudewhohacks.github.io/face-api.js/models";
+    const detectionOptions = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.45 });
+
+    const video = document.getElementById("video");
+    const overlay = document.getElementById("overlay");
+    const ctx = overlay.getContext("2d");
+    const meters = document.getElementById("meters");
+    const topEmotion = document.getElementById("topEmotion");
+    const placeholder = document.getElementById("placeholder");
+    const statusText = document.getElementById("statusText");
+    const toast = document.getElementById("toast");
+    const modelState = document.getElementById("modelState");
+    let stream = null;
+    let animationFrame = null;
+    let detectionTimer = null;
+    let latestDetection = null;
+    let modelsReady = false;
+    let tick = 0;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2800);
+    }
+
+    function createMeters() {
+      meters.innerHTML = emotions.map((emotion) => `
+        <div class="meter" data-emotion="${emotion.name}">
+          <div class="meter-head"><span>${emotion.emoji} ${emotion.name}</span><b>0%</b></div>
+          <div class="bar"><div class="fill" style="background: linear-gradient(90deg, ${emotion.color}, #06b6d4)"></div></div>
+        </div>
+      `).join("");
+    }
+
+    function updateScores(expressionScores) {
+      const normalized = emotions.map((emotion) => ({
+        ...emotion,
+        score: Math.round(((expressionScores?.[emotion.key] || 0) * 100))
+      }));
+
+      const winner = normalized.reduce((best, emotion) => emotion.score > best.score ? emotion : best, normalized[0]);
+      topEmotion.textContent = winner.emoji;
+
+      normalized.forEach((emotion) => {
+        const meter = meters.querySelector(`[data-emotion="${emotion.name}"]`);
+        meter.querySelector(".fill").style.width = `${emotion.score}%`;
+        meter.querySelector("b").textContent = `${emotion.score}%`;
+      });
+    }
+
+    async function loadModels() {
+      if (!window.faceapi) {
+        modelState.textContent = "Unavailable";
+        statusText.textContent = "Status: face-api.js could not load from CDN";
+        showToast("AI library failed to load. Check your internet connection.");
+        return;
+      }
+
+      try {
+        statusText.textContent = "Status: loading AI face and expression models";
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(modelUrl),
+          faceapi.nets.faceExpressionNet.loadFromUri(modelUrl)
+        ]);
+        modelsReady = true;
+        modelState.textContent = "Ready";
+        statusText.textContent = "Status: AI models loaded, waiting for camera";
+      } catch (error) {
+        modelState.textContent = "Model Error";
+        statusText.textContent = "Status: failed to load AI expression models";
+        showToast("Could not load face expression models from the internet.");
+      }
+    }
+
+    async function detectExpression() {
+      if (!modelsReady || !stream || video.readyState < 2) return;
+
+      const detection = await faceapi
+        .detectSingleFace(video, detectionOptions())
+        .withFaceExpressions();
+
+      latestDetection = detection || null;
+      if (detection?.expressions) {
+        updateScores(detection.expressions);
+        statusText.textContent = `Status: face detected with ${(detection.detection.score * 100).toFixed(0)}% detection confidence`;
+      } else {
+        updateScores({ neutral: 1 });
+        statusText.textContent = "Status: no clear face found — center your face and improve lighting";
+      }
+    }
+
+    function drawOverlay() {
+      if (!video.videoWidth) return;
+      overlay.width = video.clientWidth;
+      overlay.height = video.clientHeight;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+      let x = overlay.width / 2 - (overlay.width * 0.42) / 2;
+      let y = overlay.height / 2 - (overlay.height * 0.5) / 2;
+      let width = overlay.width * 0.42;
+      let height = overlay.height * 0.5;
+
+      if (latestDetection) {
+        const resized = faceapi.resizeResults(latestDetection, { width: overlay.width, height: overlay.height });
+        const box = resized.detection.box;
+        x = overlay.width - box.x - box.width;
+        y = box.y;
+        width = box.width;
+        height = box.height;
+      }
+
+      ctx.strokeStyle = "#67e8f9";
+      ctx.lineWidth = 4;
+      ctx.shadowColor = "#67e8f9";
+      ctx.shadowBlur = 16;
+      ctx.strokeRect(x, y, width, height);
+      ctx.shadowBlur = 0;
+      ctx.font = "700 16px system-ui";
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText("Face detected", x + 12, y - 12);
+
+      const corner = 32;
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 5;
+      [[x, y], [x + width, y], [x, y + height], [x + width, y + height]].forEach(([cx, cy], i) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + (i % 2 ? -corner : corner), cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy + (i > 1 ? -corner : corner));
+        ctx.stroke();
+      });
+    }
+
+    function loop() {
+      tick += 1;
+      drawOverlay();
+      animationFrame = requestAnimationFrame(loop);
+    }
+
+    async function startCamera() {
+      try {
+        if (!modelsReady) {
+          showToast("Please wait while the AI models finish loading.");
+          await loadModels();
+        }
+        if (!modelsReady) return;
+
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        video.srcObject = stream;
+        placeholder.style.display = "none";
+        statusText.textContent = "Status: webcam running and analyzing expressions";
+        showToast("Webcam started. Emotion dashboard is live!");
+        cancelAnimationFrame(animationFrame);
+        detectionTimer = setInterval(detectExpression, 450);
+        loop();
+      } catch (error) {
+        statusText.textContent = "Status: camera permission blocked or unavailable";
+        showToast("Please allow camera permission to run the demo.");
+      }
+    }
+
+    function stopCamera() {
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+      cancelAnimationFrame(animationFrame);
+      clearInterval(detectionTimer);
+      latestDetection = null;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      placeholder.style.display = "grid";
+      statusText.textContent = "Status: camera stopped";
+      showToast("Camera stopped safely.");
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startCamera);
+    document.getElementById("stopBtn").addEventListener("click", stopCamera);
+    createMeters();
+    updateScores({ neutral: 1 });
+    loadModels();
+  </script>
+</body>
+</html>
